@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<!-- NOTE: Stored as .html.txt inside workspace scratch/ due to sandbox extension policy.
+     Copy/rename to index.html.txt (for web/server.py) or index.html when publishing. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AevumGuardPay v2 — Scoped tUSD8 Agent &amp; Invoice Payments (QDay Aevum 44005)</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020; --card: #131b31; --border: #263354; --text: #e6ecff;
+      --muted: #93a3c8; --accent: #4f8cff; --ok: #2bd49e; --warn: #f6b942; --err: #ff6274;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #162245, var(--bg) 55%);
+      color: var(--text); line-height: 1.45; padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 0.78rem; background: #182442;
+      border: 1px solid var(--border); font-family: var(--mono);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { font-size: 1rem; margin: 0; display: flex; align-items: center; justify-content: space-between; }
+    .step-tag {
+      font-size: 0.72rem; color: var(--accent); background: rgba(79,140,255,0.12);
+      border: 1px solid rgba(79,140,255,0.35); padding: 2px 8px; border-radius: 999px;
+    }
+    label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    input {
+      width: 100%; background: #0c1326; border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 8px 10px; font-size: 0.86rem; font-family: var(--mono);
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+      padding: 9px 12px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+    }
+    button.secondary { background: #1e2b4d; border: 1px solid var(--border); color: var(--text); }
+    button.danger { background: #b83244; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .status {
+      margin-top: 16px; padding: 12px 14px; border-radius: 10px; font-size: 0.85rem;
+      background: #10182e; border: 1px solid var(--border); font-family: var(--mono);
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .status.ok { border-color: rgba(43,212,158,0.5); color: var(--ok); }
+    .status.err { border-color: rgba(255,98,116,0.5); color: var(--err); }
+    .status.warn { border-color: rgba(246,185,66,0.5); color: var(--warn); }
+    .kv { display: flex; justify-content: space-between; font-size: 0.82rem; border-bottom: 1px dashed #223052; padding: 4px 0; }
+    .kv span:last-child { font-family: var(--mono); }
+    a { color: #7eb0ff; }
+    .log-list { max-height: 220px; overflow-y: auto; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+    .log-item { padding: 6px 0; border-bottom: 1px dashed #223052; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AevumGuardPay v2 <span class="pill">Chain 44005 (0xABE5)</span></h1>
+      <div class="sub">Confirmation-of-Payee + Scoped Agent Budget + Idempotent tUSD8 Invoice Settlement on QDay Aevum Testnet</div>
+    </div>
+    <div class="btn-row">
+      <button id="btnAddChain" class="secondary">1. Add / Switch Aevum</button>
+      <button id="btnConnect">2. Connect Wallet</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Live Aevum Telemetry <span class="step-tag">Screen 1</span></h2>
+      <div class="kv"><span>RPC Endpoint</span><span>https://rpc-test.qday.info</span></div>
+      <div class="kv"><span>Latest Block</span><span id="rpcBlock">loading...</span></div>
+      <div class="kv"><span>tUSD8 Contract (6 dec)</span><span title="0x456569838f1d43009A91ebA4263147Afd7233483">0x4565...3483</span></div>
+      <div class="kv"><span>Connected Account</span><span id="acctAddr">Not connected (read-only)</span></div>
+      <div class="kv"><span>Wallet Chain</span><span id="acctChain">-</span></div>
+      <div class="kv"><span>tQDAY Balance (Gas)</span><span id="balTqday">-</span></div>
+      <div class="kv"><span>tUSD8 Balance</span><span id="balTusd8">-</span></div>
+      <div class="kv"><span>Vault Allowance</span><span id="balAllow">-</span></div>
+      <div>
+        <label>Deployed AevumGuardPay v2 Address</label>
+        <input id="vaultAddr" placeholder="0x... (paste deployed AevumGuardPay address)" />
+      </div>
+      <div class="btn-row">
+        <button id="btnRefresh" class="secondary">Refresh Balances</button>
+        <a class="pill" href="https://faucet.qday.info/en" target="_blank" rel="noopener">Open Testnet Faucet ↗</a>
+        <a class="pill" href="https://explorer-test.qday.info" target="_blank" rel="noopener">Explorer ↗</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Confirmation of Payee <span class="step-tag">Screen 2</span></h2>
+      <div>
+        <label>Payee Handle (e.g. acme.merchant)</label>
+        <input id="copHandle" value="acme.merchant" />
+      </div>
+      <div>
+        <label>Display Name (for registration as msg.sender)</label>
+        <input id="copName" value="Acme Cloud API" />
+      </div>
+      <div>
+        <label>Expected Payee Address (for verification)</label>
+        <input id="copExpectedAddr" placeholder="0x..." />
+      </div>
+      <div class="btn-row">
+        <button id="btnRegPayee">Register My Handle</button>
+        <button id="btnVerifyPayee" class="secondary">Verify Payee</button>
+        <button id="btnDeactivatePayee" class="secondary">Deactivate</button>
+      </div>
+      <div class="sub" id="copResult">Status: not verified yet.</div>
+    </section>
+
+    <section class="card">
+      <h2>Scoped Agent Session <span class="step-tag">Screen 3</span></h2>
+      <div>
+        <label>Approve tUSD8 Allowance to Vault (tUSD8)</label>
+        <input id="approveAmt" value="10.00" />
+      </div>
+      <div>
+        <label>Agent / Delegate Address</label>
+        <input id="agentAddr" placeholder="0x... (secondary EOA / bot key)" />
+      </div>
+      <div class="row">
+        <div>
+          <label>Max Per Tx (tUSD8)</label>
+          <input id="maxPerTx" value="1.00" />
+        </div>
+        <div>
+          <label>Total Budget (tUSD8)</label>
+          <input id="totalBudget" value="5.00" />
+        </div>
+      </div>
+      <div>
+        <label>Session TTL (seconds, max 2592000)</label>
+        <input id="ttlSec" value="3600" />
+      </div>
+      <div class="btn-row">
+        <button id="btnApprove" class="secondary">Approve tUSD8</button>
+        <button id="btnResetAllow" class="secondary">Reset Allow (0)</button>
+        <button id="btnGrantSession">Grant Agent Session</button>
+        <button id="btnCheckSession" class="secondary">Check Remaining</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Settle tUSD8 Invoice <span class="step-tag">Screen 4</span></h2>
+      <div class="row">
+        <div>
+          <label>Invoice ID (string -&gt; keccak256)</label>
+          <input id="invId" value="INV-2026-0001" />
+        </div>
+        <div>
+          <label>Amount (tUSD8)</label>
+          <input id="invAmt" value="0.50" />
+        </div>
+      </div>
+      <div>
+        <label>Payee Address</label>
+        <input id="invPayee" placeholder="0x..." />
+      </div>
+      <div class="row">
+        <div>
+          <label>Payee Handle (CoP check, blank=skip)</label>
+          <input id="invHandle" value="acme.merchant" />
+        </div>
+        <div>
+          <label>Memo (max 256 bytes)</label>
+          <input id="invMemo" value="Inference API #42" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btnPayDirect">Pay as Owner</button>
+        <button id="btnPayAgent" class="secondary">Pay as Agent</button>
+      </div>
+      <div>
+        <label>Payer Address (only needed for Pay as Agent)</label>
+        <input id="invPayer" placeholder="0x... (owner who granted session)" />
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Safety Controls &amp; Kill Switch <span class="step-tag">Screen 5</span></h2>
+      <div class="sub">
+        Test guardrails live: re-submitting a settled Invoice ID reverts with
+        <code>INVOICE_ALREADY_SETTLED</code>; exceeding cap reverts with <code>EXCEEDS_MAX_PER_TX</code>;
+        revoking immediately kills agent spend with zero cooldown.
+      </div>
+      <div class="btn-row">
+        <button id="btnRevoke" class="danger">Revoke Agent Session Now</button>
+      </div>
+      <div class="sub" id="sessionInfo">Remaining agent budget: -</div>
+    </section>
+
+    <section class="card">
+      <h2>On-Chain Audit Trail <span class="step-tag">Screen 6</span></h2>
+      <div class="btn-row">
+        <button id="btnLoadEvents" class="secondary">Fetch Recent Events</button>
+      </div>
+      <div id="eventLog" class="log-list">Set deployed vault address and click Fetch Recent Events.</div>
+    </section>
+  </div>
+
+  <div id="statusBox" class="status">Ready. Pointed at QDay Aevum Testnet (Chain ID 44005).</div>
+</div>
+
+<script>
+const AEVUM = {
+  chainIdHex: "0xABE5",
+  chainIdDec: 44005,
+  chainName: "QDay Aevum",
+  rpcUrl: "https://rpc-test.qday.info",
+  explorerUrl: "https://explorer-test.qday.info",
+  tusd8Address: "0x456569838f1d43009A91ebA4263147Afd7233483",
+  tusd8Decimals: 6
+};
+
+const ERC20_ABI = [
+  "function balanceOf(address account) view returns (uint256)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function approve(address spender, uint256 value) returns (bool)",
+  "function decimals() view returns (uint8)",
+  "function symbol() view returns (string)"
+];
+
+const VAULT_ABI = [
+  "function TOKEN_DECIMALS() view returns (uint8)",
+  "function token() view returns (address)",
+  "function registerPayee(string handle, string displayName)",
+  "function deactivatePayee(string handle)",
+  "function verifyPayee(string handle, address expectedPayee) view returns (bool confirmed, string displayName)",
+  "function getPayeeDetails(string handle) view returns (address settlementAddress, string displayName, bool active, uint64 updatedAt)",
+  "function grantAgentSession(address agent, uint256 maxPerTx, uint256 totalBudget, uint64 durationSeconds)",
+  "function revokeAgentSession(address agent)",
+  "function payInvoice(bytes32 invoiceId, address payee, bytes32 expectedPayeeHandleHash, uint256 amount, string memo)",
+  "function agentPayInvoice(address payer, bytes32 invoiceId, address payee, bytes32 expectedPayeeHandleHash, uint256 amount, string memo)",
+  "function remainingBudget(address payer, address agent) view returns (uint256)",
+  "function spendableBudget(address payer, address agent) view returns (uint256)",
+  "event PayeeRegistered(bytes32 indexed handleHash, address indexed settlementAddress, string displayName)",
+  "event PayeeDeactivated(bytes32 indexed handleHash, address indexed settlementAddress)",
+  "event SessionGranted(address indexed payer, address indexed agent, uint256 maxPerTx, uint256 totalBudget, uint64 expiresAt)",
+  "event SessionRevoked(address indexed payer, address indexed agent, uint256 spentBeforeRevoke)",
+  "event InvoiceSettled(bytes32 indexed invoiceId, address indexed payer, address indexed payee, address executor, bytes32 payeeHandleHash, uint256 amount, string memo)"
+];
+
+function setStatus(msg, level = "") {
+  const el = document.getElementById("statusBox");
+  el.className = "status " + level;
+  el.textContent = msg;
+}
+
+if (!window.ethers) {
+  setStatus("Failed to load ethers v6 from CDN. Check internet connection and reload.", "err");
+  throw new Error("ethers v6 not loaded");
+}
+
+const readProvider = new ethers.JsonRpcProvider(AEVUM.rpcUrl, AEVUM.chainIdDec, { staticNetwork: true });
+let browserProvider = null;
+let signer = null;
+let userAddress = null;
+let walletChainId = null;
+let listenersBound = false;
+
+const vaultInput = document.getElementById("vaultAddr");
+try {
+  const savedVault = localStorage.getItem("aevum_guard_vault");
+  if (savedVault && ethers.isAddress(savedVault)) vaultInput.value = savedVault;
+} catch (_) {}
+vaultInput.addEventListener("change", () => {
+  const val = vaultInput.value.trim();
+  try {
+    if (ethers.isAddress(val)) localStorage.setItem("aevum_guard_vault", val);
+  } catch (_) {}
+  refreshBalances();
+});
+
+function requireAddr(raw, label) {
+  const addr = String(raw || "").trim();
+  if (!ethers.isAddress(addr)) throw new Error(`Invalid ${label} address (0x... required).`);
+  return ethers.getAddress(addr);
+}
+
+function getVaultAddr() {
+  return requireAddr(vaultInput.value, "AevumGuardPay contract");
+}
+
+function parseUnits6(raw, allowZero = false) {
+  const txt = String(raw ?? "").trim();
+  if (!txt || !/^\d+(\.\d{1,6})?$/.test(txt)) {
+    throw new Error(`Invalid tUSD8 amount "${txt}" (up to 6 decimals, positive number).`);
+  }
+  const parsed = ethers.parseUnits(txt, AEVUM.tusd8Decimals);
+  if (!allowZero && parsed <= 0n) throw new Error("Amount must be greater than 0.");
+  return parsed;
+}
+
+function parsePositiveInt(raw, label) {
+  const txt = String(raw ?? "").trim();
+  if (!/^\d+$/.test(txt)) throw new Error(`Invalid ${label}: must be a whole number.`);
+  const n = BigInt(txt);
+  if (n <= 0n) throw new Error(`${label} must be > 0.`);
+  return n;
+}
+
+function formatErr(e) {
+  if (!e) return "Unknown error";
+  if (e.code === "ACTION_REJECTED" || e.code === 4001) return "User rejected transaction in MetaMask.";
+  return e.reason || e.shortMessage || e.message || String(e);
+}
+
+async function pollReadOnlyBlock() {
+  try {
+    const bn = await readProvider.getBlockNumber();
+    document.getElementById("rpcBlock").textContent = "#" + bn;
+  } catch (e) {
+    document.getElementById("rpcBlock").textContent = "RPC unreachable";
+  }
+}
+
+async function syncWalletState() {
+  if (!window.ethereum) return;
+  browserProvider = new ethers.BrowserProvider(window.ethereum);
+  const accounts = await browserProvider.send("eth_accounts", []);
+  if (!accounts || !accounts.length) {
+    signer = null;
+    userAddress = null;
+    walletChainId = null;
+    document.getElementById("acctAddr").textContent = "Not connected";
+    document.getElementById("acctChain").textContent = "-";
+    document.getElementById("balTqday").textContent = "-";
+    document.getElementById("balTusd8").textContent = "-";
+    document.getElementById("balAllow").textContent = "-";
+    return;
+  }
+  signer = await browserProvider.getSigner();
+  userAddress = await signer.getAddress();
+  const net = await browserProvider.getNetwork();
+  walletChainId = Number(net.chainId);
+  document.getElementById("acctAddr").textContent = userAddress.slice(0, 8) + "..." + userAddress.slice(-6);
+  document.getElementById("acctChain").textContent =
+    walletChainId === AEVUM.chainIdDec ? "44005 (QDay Aevum)" : `${walletChainId} (WRONG CHAIN)`;
+  await refreshBalances();
+}
+
+function bindWalletEvents() {
+  if (listenersBound || !window.ethereum || !window.ethereum.on) return;
+  listenersBound = true;
+  window.ethereum.on("accountsChanged", async () => {
+    try {
+      await syncWalletState();
+      if (userAddress) setStatus(`Switched active wallet to ${userAddress}.`, "ok");
+    } catch (e) {
+      setStatus("Account switch sync error: " + formatErr(e), "err");
+    }
+  });
+  window.ethereum.on("chainChanged", async () => {
+    try {
+      await syncWalletState();
+      setStatus(
+        walletChainId === AEVUM.chainIdDec
+          ? "Wallet switched to QDay Aevum (44005)."
+          : `Wallet is on chain ${walletChainId}. Click 'Add / Switch Aevum' (44005).`,
+        walletChainId === AEVUM.chainIdDec ? "ok" : "warn"
+      );
+    } catch (e) {
+      setStatus("Chain switch sync error: " + formatErr(e), "err");
+    }
+  });
+}
+
+async function addOrSwitchAevum() {
+  if (!window.ethereum) {
+    setStatus("No EIP-1193 wallet detected. Install MetaMask first.", "warn");
+    return;
+  }
+  try {
+    await window.ethereum.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: AEVUM.chainIdHex }]
+    });
+    await syncWalletState();
+    setStatus("Switched wallet to QDay Aevum (44005).", "ok");
+  } catch (err) {
+    const code = err?.code ?? err?.data?.originalError?.code ?? err?.info?.error?.code;
+    if (code === 4902) {
+      try {
+        await window.ethereum.request({
+          method: "wallet_addEthereumChain",
+          params: [{
+            chainId: AEVUM.chainIdHex,
+            chainName: AEVUM.chainName,
+            rpcUrls: [AEVUM.rpcUrl],
+            blockExplorerUrls: [AEVUM.explorerUrl],
+            nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 }
+          }]
+        });
+        await syncWalletState();
+        setStatus("Added and switched to QDay Aevum (44005).", "ok");
+      } catch (addErr) {
+        setStatus("Adding QDay Aevum network failed: " + formatErr(addErr), "err");
+      }
+    } else {
+      setStatus("Network switch failed: " + formatErr(err), "err");
+    }
+  }
+}
+
+async function connectWallet() {
+  if (!window.ethereum) {
+    setStatus("No EIP-1193 wallet found. Install MetaMask or use read-only RPC mode.", "warn");
+    return;
+  }
+  try {
+    bindWalletEvents();
+    browserProvider = new ethers.BrowserProvider(window.ethereum);
+    await browserProvider.send("eth_requestAccounts", []);
+    await syncWalletState();
+    if (walletChainId !== AEVUM.chainIdDec) {
+      setStatus(`Connected ${userAddress}, but wallet is on chain ${walletChainId}. Click '1. Add / Switch Aevum'.`, "warn");
+    } else {
+      setStatus(`Connected ${userAddress} on QDay Aevum (44005).`, "ok");
+    }
+  } catch (e) {
+    setStatus("Wallet connection failed: " + formatErr(e), "err");
+  }
+}
+
+async function refreshBalances() {
+  await pollReadOnlyBlock();
+  if (!userAddress) return;
+  try {
+    const tqday = await readProvider.getBalance(userAddress);
+    document.getElementById("balTqday").textContent = Number(ethers.formatEther(tqday)).toFixed(4) + " tQDAY";
+    const tusd8 = new ethers.Contract(AEVUM.tusd8Address, ERC20_ABI, readProvider);
+    const bal = await tusd8.balanceOf(userAddress);
+    document.getElementById("balTusd8").textContent = ethers.formatUnits(bal, AEVUM.tusd8Decimals) + " tUSD8";
+    const vaultRaw = vaultInput.value.trim();
+    if (ethers.isAddress(vaultRaw)) {
+      const allow = await tusd8.allowance(userAddress, vaultRaw);
+      document.getElementById("balAllow").textContent = ethers.formatUnits(allow, AEVUM.tusd8Decimals) + " tUSD8";
+    } else {
+      document.getElementById("balAllow").textContent = "-";
+    }
+  } catch (e) {
+    setStatus("Balance check failed: " + formatErr(e), "err");
+  }
+}
+
+async function withTx(btnId, label, fn) {
+  const btn = btnId ? document.getElementById(btnId) : null;
+  if (btn) btn.disabled = true;
+  try {
+    if (!signer || !userAddress) throw new Error("Connect wallet first (Step 2).");
+    const net = await browserProvider.getNetwork();
+    if (Number(net.chainId) !== AEVUM.chainIdDec) {
+      throw new Error(`Wrong network (${net.chainId}). Click '1. Add / Switch Aevum' to switch to Chain 44005.`);
+    }
+    const gasBal = await readProvider.getBalance(userAddress);
+    if (gasBal === 0n) {
+      throw new Error(`Zero tQDAY gas in ${userAddress}. Claim free tQDAY at https://faucet.qday.info/en first.`);
+    }
+    setStatus(`Sending ${label}... Confirm in MetaMask.`, "warn");
+    const tx = await fn();
+    setStatus(`Pending ${label}: ${tx.hash}\nExplorer: ${AEVUM.explorerUrl}/tx/${tx.hash}`, "warn");
+    const receipt = await tx.wait();
+    setStatus(`${label} confirmed in block #${receipt.blockNumber}!\nTx: ${AEVUM.explorerUrl}/tx/${tx.hash}`, "ok");
+    await refreshBalances();
+  } catch (e) {
+    setStatus(`${label} failed/reverted: ${formatErr(e)}`, "err");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+document.getElementById("btnAddChain").onclick = addOrSwitchAevum;
+document.getElementById("btnConnect").onclick = connectWallet;
+document.getElementById("btnRefresh").onclick = refreshBalances;
+
+document.getElementById("btnRegPayee").onclick = () => withTx("btnRegPayee", "registerPayee", async () => {
+  const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, signer);
+  const handle = document.getElementById("copHandle").value.trim();
+  const name = document.getElementById("copName").value.trim();
+  if (!handle || !name) throw new Error("Handle and Display Name are required.");
+  return vault.registerPayee(handle, name);
+});
+
+document.getElementById("btnDeactivatePayee").onclick = () => withTx("btnDeactivatePayee", "deactivatePayee", async () => {
+  const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, signer);
+  const handle = document.getElementById("copHandle").value.trim();
+  if (!handle) throw new Error("Payee Handle is required.");
+  return vault.deactivatePayee(handle);
+});
+
+document.getElementById("btnVerifyPayee").onclick = async () => {
+  try {
+    const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, readProvider);
+    const handle = document.getElementById("copHandle").value.trim();
+    if (!handle) throw new Error("Enter a Payee Handle to verify.");
+    const expected = requireAddr(document.getElementById("copExpectedAddr").value, "Expected Payee");
+    const [ok, name] = await vault.verifyPayee(handle, expected);
+    document.getElementById("copResult").textContent = ok
+      ? `CONFIRMED: "${handle}" -> ${name} (${expected})`
+      : `MISMATCH / UNREGISTERED for "${handle}"`;
+    setStatus(ok ? `Confirmation of Payee PASSED (${name}).` : "Confirmation of Payee FAILED.", ok ? "ok" : "warn");
+  } catch (e) {
+    setStatus("verifyPayee error: " + formatErr(e), "err");
+  }
+};
+
+document.getElementById("btnApprove").onclick = () => withTx("btnApprove", "tUSD8 approve", async () => {
+  const vaultAddr = getVaultAddr();
+  const tusd8 = new ethers.Contract(AEVUM.tusd8Address, ERC20_ABI, signer);
+  const desired = parseUnits6(document.getElementById("approveAmt").value, false);
+  const current = await tusd8.allowance(userAddress, vaultAddr);
+  if (current > 0n && desired > 0n) {
+    setStatus("Note: existing allowance > 0; if tUSD8 reverts, click 'Reset Allow (0)' first.", "warn");
+  }
+  return tusd8.approve(vaultAddr, desired);
+});
+
+document.getElementById("btnResetAllow").onclick = () => withTx("btnResetAllow", "reset tUSD8 allowance", async () => {
+  const tusd8 = new ethers.Contract(AEVUM.tusd8Address, ERC20_ABI, signer);
+  return tusd8.approve(getVaultAddr(), 0n);
+});
+
+document.getElementById("btnGrantSession").onclick = () => withTx("btnGrantSession", "grantAgentSession", async () => {
+  const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, signer);
+  const agent = requireAddr(document.getElementById("agentAddr").value, "Agent");
+  const maxTx = parseUnits6(document.getElementById("maxPerTx").value, false);
+  const budget = parseUnits6(document.getElementById("totalBudget").value, false);
+  const ttl = parsePositiveInt(document.getElementById("ttlSec").value, "Session TTL");
+  return vault.grantAgentSession(agent, maxTx, budget, ttl);
+});
+
+document.getElementById("btnCheckSession").onclick = async () => {
+  try {
+    const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, readProvider);
+    const rawPayer = document.getElementById("invPayer").value.trim() || userAddress;
+    const payer = requireAddr(rawPayer, "Payer (or connect wallet)");
+    const agent = requireAddr(document.getElementById("agentAddr").value, "Agent");
+    const [rem, spendable] = await Promise.all([
+      vault.remainingBudget(payer, agent),
+      vault.spendableBudget(payer, agent)
+    ]);
+    const txt = `Session remaining: ${ethers.formatUnits(rem, 6)} tUSD8 | Spendable (incl. balance/allow): ${ethers.formatUnits(spendable, 6)} tUSD8`;
+    document.getElementById("sessionInfo").textContent = txt;
+    setStatus(txt, "ok");
+  } catch (e) {
+    setStatus("Session check error: " + formatErr(e), "err");
+  }
+};
+
+document.getElementById("btnPayDirect").onclick = () => withTx("btnPayDirect", "payInvoice", async () => {
+  const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, signer);
+  const invText = document.getElementById("invId").value.trim();
+  if (!invText) throw new Error("Invoice ID cannot be empty.");
+  const payee = requireAddr(document.getElementById("invPayee").value, "Payee");
+  const amt = parseUnits6(document.getElementById("invAmt").value, false);
+  const handle = document.getElementById("invHandle").value.trim();
+  const handleHash = handle ? ethers.keccak256(ethers.toUtf8Bytes(handle)) : ethers.ZeroHash;
+  const invHash = ethers.keccak256(ethers.toUtf8Bytes(invText));
+  return vault.payInvoice(invHash, payee, handleHash, amt, document.getElementById("invMemo").value.trim());
+});
+
+document.getElementById("btnPayAgent").onclick = () => withTx("btnPayAgent", "agentPayInvoice", async () => {
+  const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, signer);
+  const invText = document.getElementById("invId").value.trim();
+  if (!invText) throw new Error("Invoice ID cannot be empty.");
+  const payer = requireAddr(document.getElementById("invPayer").value, "Payer");
+  const payee = requireAddr(document.getElementById("invPayee").value, "Payee");
+  const amt = parseUnits6(document.getElementById("invAmt").value, false);
+  const handle = document.getElementById("invHandle").value.trim();
+  const handleHash = handle ? ethers.keccak256(ethers.toUtf8Bytes(handle)) : ethers.ZeroHash;
+  const invHash = ethers.keccak256(ethers.toUtf8Bytes(invText));
+  return vault.agentPayInvoice(payer, invHash, payee, handleHash, amt, document.getElementById("invMemo").value.trim());
+});
+
+document.getElementById("btnRevoke").onclick = () => withTx("btnRevoke", "revokeAgentSession", async () => {
+  const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, signer);
+  const agent = requireAddr(document.getElementById("agentAddr").value, "Agent");
+  return vault.revokeAgentSession(agent);
+});
+
+document.getElementById("btnLoadEvents").onclick = async () => {
+  try {
+    const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, readProvider);
+    const latest = await readProvider.getBlockNumber();
+    let fromBlock = Math.max(0, latest - 5000);
+    let settled;
+    try {
+      settled = await vault.queryFilter(vault.filters.InvoiceSettled(), fromBlock, latest);
+    } catch (_) {
+      fromBlock = Math.max(0, latest - 1000);
+      settled = await vault.queryFilter(vault.filters.InvoiceSettled(), fromBlock, latest);
+    }
+    const box = document.getElementById("eventLog");
+    box.replaceChildren();
+    if (!settled.length) {
+      box.textContent = `No InvoiceSettled events in blocks ${fromBlock}..${latest}.`;
+      return;
+    }
+    for (const ev of settled.slice(-10).reverse()) {
+      const row = document.createElement("div");
+      row.className = "log-item";
+      const amt = ethers.formatUnits(ev.args.amount, AEVUM.tusd8Decimals);
+      row.appendChild(document.createTextNode(
+        `[#${ev.blockNumber}] ${amt} tUSD8 -> ${ev.args.payee.slice(0, 8)}... | memo="${ev.args.memo}" | `
+      ));
+      const link = document.createElement("a");
+      link.href = `${AEVUM.explorerUrl}/tx/${ev.transactionHash}`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "tx ↗";
+      row.appendChild(link);
+      box.appendChild(row);
+    }
+    setStatus(`Loaded ${settled.length} InvoiceSettled event(s).`, "ok");
+  } catch (e) {
+    setStatus("Event query error: " + formatErr(e), "err");
+  }
+};
+
+bindWalletEvents();
+syncWalletState().catch(() => {});
+pollReadOnlyBlock();
+</script>
+</body>
+</html>
