@@ -9,9 +9,12 @@
 
 | Item | Value |
 |---|---|
-| Deployed contract (Aevum 44005) | `TBD — paste after deploy` |
-| First `InvoiceSettled` tx | `TBD — paste explorer tx hash` |
-| 3-minute demo video | `TBD — public link` |
+| Deployed contract (Aevum 44005) | [`0xD704Fde7b1D3DC4e385BA62756BD9df4B2a5BAE6`](https://explorer-test.qday.info/address/0xD704Fde7b1D3DC4e385BA62756BD9df4B2a5BAE6) |
+| Deployment tx | [`0xd30ecb17fd79977c9c0aad157dd9e5463e56d9f862ee0afa1628c312e3dab921`](https://explorer-test.qday.info/tx/0xd30ecb17fd79977c9c0aad157dd9e5463e56d9f862ee0afa1628c312e3dab921) |
+| Deployer | `0x7357e5Fe3b1715201AFfE8C0bF0495b6D525E45D` |
+| Runtime bytecode | 8,982 bytes · gas used 2,037,207 · block 4,334,157 |
+| On-chain sanity check | `token()` → `0x4565…3483` (tUSD8) · `TOKEN_DECIMALS()` → `6` |
+| 3-minute demo video | `pending recording` |
 
 ---
 
