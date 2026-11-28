@@ -69,6 +69,7 @@
     a { color: #7eb0ff; }
     .log-list { max-height: 220px; overflow-y: auto; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
     .log-item { padding: 6px 0; border-bottom: 1px dashed #223052; }
+    .role-hint { font-size: 0.76rem; color: var(--warn); font-family: var(--mono); background: rgba(246,185,66,0.08); border-left: 3px solid var(--warn); padding: 4px 8px; border-radius: 4px; }
   </style>
 </head>
 <body>
@@ -97,7 +98,7 @@
       <div class="kv"><span>Vault Allowance</span><span id="balAllow">-</span></div>
       <div>
         <label>Deployed AevumGuardPay v2 Address</label>
-        <input id="vaultAddr" placeholder="0x... (paste deployed AevumGuardPay address)" />
+        <input id="vaultAddr" value="0xD704Fde7b1D3DC4e385BA62756BD9df4B2a5BAE6" placeholder="0x... (paste deployed AevumGuardPay address)" />
       </div>
       <div class="btn-row">
         <button id="btnRefresh" class="secondary">Refresh Balances</button>
@@ -108,9 +109,10 @@
 
     <section class="card">
       <h2>Confirmation of Payee <span class="step-tag">Screen 2</span></h2>
+      <div class="role-hint">MetaMask: <b>MERCHANT</b> (Register / Deactivate)</div>
       <div>
-        <label>Payee Handle (e.g. acme.merchant)</label>
-        <input id="copHandle" value="acme.merchant" />
+        <label>Payee Handle (e.g. acme.billing)</label>
+        <input id="copHandle" value="acme.billing" placeholder="acme.billing (handle owned by the merchant wallet)" />
       </div>
       <div>
         <label>Display Name (for registration as msg.sender)</label>
@@ -118,7 +120,7 @@
       </div>
       <div>
         <label>Expected Payee Address (for verification)</label>
-        <input id="copExpectedAddr" placeholder="0x..." />
+        <input id="copExpectedAddr" value="0x2214A56932D0Cf255035BaA63a105ecf77078F0E" placeholder="0x..." />
       </div>
       <div class="btn-row">
         <button id="btnRegPayee">Register My Handle</button>
@@ -130,13 +132,18 @@
 
     <section class="card">
       <h2>Scoped Agent Session <span class="step-tag">Screen 3</span></h2>
+      <div class="role-hint">MetaMask: <b>OWNER</b> (Approve / Grant; Check works any)</div>
       <div>
         <label>Approve tUSD8 Allowance to Vault (tUSD8)</label>
-        <input id="approveAmt" value="10.00" />
+        <input id="approveAmt" value="5.00" />
       </div>
       <div>
         <label>Agent / Delegate Address</label>
-        <input id="agentAddr" placeholder="0x... (secondary EOA / bot key)" />
+        <input id="agentAddr" value="0x1BD9708119362960446787f7950b6Fa1df0F23c8" placeholder="0x... (secondary EOA / bot key)" />
+      </div>
+      <div>
+        <label>Payer / Owner Address (blank = connected wallet)</label>
+        <input id="sessPayer" value="0x7357e5Fe3b1715201AFfE8C0bF0495b6D525E45D" placeholder="0x... (owner who funds the session)" />
       </div>
       <div class="row">
         <div>
@@ -150,7 +157,7 @@
       </div>
       <div>
         <label>Session TTL (seconds, max 2592000)</label>
-        <input id="ttlSec" value="3600" />
+        <input id="ttlSec" value="86400" />
       </div>
       <div class="btn-row">
         <button id="btnApprove" class="secondary">Approve tUSD8</button>
@@ -158,14 +165,16 @@
         <button id="btnGrantSession">Grant Agent Session</button>
         <button id="btnCheckSession" class="secondary">Check Remaining</button>
       </div>
+      <div class="sub" id="sessInfo">Remaining (this card): -</div>
     </section>
 
     <section class="card">
       <h2>Settle tUSD8 Invoice <span class="step-tag">Screen 4</span></h2>
+      <div class="role-hint">MetaMask: <b>OWNER</b> for Pay as Owner / <b>AGENT</b> for Pay as Agent</div>
       <div class="row">
         <div>
           <label>Invoice ID (string -&gt; keccak256)</label>
-          <input id="invId" value="INV-2026-0001" />
+          <input id="invId" value="INV-2026-0101" />
         </div>
         <div>
           <label>Amount (tUSD8)</label>
@@ -174,16 +183,16 @@
       </div>
       <div>
         <label>Payee Address</label>
-        <input id="invPayee" placeholder="0x..." />
+        <input id="invPayee" value="0x2214A56932D0Cf255035BaA63a105ecf77078F0E" placeholder="0x..." />
       </div>
       <div class="row">
         <div>
           <label>Payee Handle (CoP check, blank=skip)</label>
-          <input id="invHandle" value="acme.merchant" />
+          <input id="invHandle" value="acme.billing" />
         </div>
         <div>
           <label>Memo (max 256 bytes)</label>
-          <input id="invMemo" value="Inference API #42" />
+          <input id="invMemo" value="Cloud bill Nov" />
         </div>
       </div>
       <div class="btn-row">
@@ -192,12 +201,13 @@
       </div>
       <div>
         <label>Payer Address (only needed for Pay as Agent)</label>
-        <input id="invPayer" placeholder="0x... (owner who granted session)" />
+        <input id="invPayer" value="0x7357e5Fe3b1715201AFfE8C0bF0495b6D525E45D" placeholder="0x... (owner who granted session)" />
       </div>
     </section>
 
     <section class="card">
       <h2>Safety Controls &amp; Kill Switch <span class="step-tag">Screen 5</span></h2>
+      <div class="role-hint">MetaMask: <b>OWNER</b> (Revoke Agent Session)</div>
       <div class="sub">
         Test guardrails live: re-submitting a settled Invoice ID reverts with
         <code>INVOICE_ALREADY_SETTLED</code>; exceeding cap reverts with <code>EXCEEDS_MAX_PER_TX</code>;
@@ -206,7 +216,11 @@
       <div class="btn-row">
         <button id="btnRevoke" class="danger">Revoke Agent Session Now</button>
       </div>
-      <div class="sub" id="sessionInfo">Remaining agent budget: -</div>
+      <div class="sub">
+        Revoke targets the <b>Agent / Delegate Address</b> box in Screen 3 and is signed by the
+        connected wallet, so the wallet must be the OWNER (payer) of that session.
+      </div>
+      <div class="sub" id="sessionInfo">Last session query (from Screen 3): -</div>
     </section>
 
     <section class="card">
@@ -228,6 +242,7 @@ const AEVUM = {
   chainName: "QDay Aevum",
   rpcUrl: "https://rpc-test.qday.info",
   explorerUrl: "https://explorer-test.qday.info",
+  vaultAddress: "0xD704Fde7b1D3DC4e385BA62756BD9df4B2a5BAE6",
   tusd8Address: "0x456569838f1d43009A91ebA4263147Afd7233483",
   tusd8Decimals: 6
 };
@@ -253,6 +268,7 @@ const VAULT_ABI = [
   "function agentPayInvoice(address payer, bytes32 invoiceId, address payee, bytes32 expectedPayeeHandleHash, uint256 amount, string memo)",
   "function remainingBudget(address payer, address agent) view returns (uint256)",
   "function spendableBudget(address payer, address agent) view returns (uint256)",
+  "function sessions(address payer, address agent) view returns (uint256 maxPerTx, uint256 totalBudget, uint256 spent, uint64 expiresAt, bool active)",
   "event PayeeRegistered(bytes32 indexed handleHash, address indexed settlementAddress, string displayName)",
   "event PayeeDeactivated(bytes32 indexed handleHash, address indexed settlementAddress)",
   "event SessionGranted(address indexed payer, address indexed agent, uint256 maxPerTx, uint256 totalBudget, uint64 expiresAt)",
@@ -279,14 +295,26 @@ let walletChainId = null;
 let listenersBound = false;
 
 const vaultInput = document.getElementById("vaultAddr");
+vaultInput.value = AEVUM.vaultAddress;
 try {
   const savedVault = localStorage.getItem("aevum_guard_vault");
-  if (savedVault && ethers.isAddress(savedVault)) vaultInput.value = savedVault;
+  if (savedVault) {
+    if (ethers.isAddress(savedVault) && savedVault.toLowerCase() === AEVUM.vaultAddress.toLowerCase()) {
+      vaultInput.value = AEVUM.vaultAddress;
+    } else {
+      localStorage.removeItem("aevum_guard_vault");
+      setStatus(`Ignored stale saved vault address ${savedVault}; using deployed ${AEVUM.vaultAddress}.`, "warn");
+    }
+  }
 } catch (_) {}
 vaultInput.addEventListener("change", () => {
   const val = vaultInput.value.trim();
   try {
-    if (ethers.isAddress(val)) localStorage.setItem("aevum_guard_vault", val);
+    if (ethers.isAddress(val) && val.toLowerCase() === AEVUM.vaultAddress.toLowerCase()) {
+      localStorage.setItem("aevum_guard_vault", AEVUM.vaultAddress);
+    } else {
+      localStorage.removeItem("aevum_guard_vault");
+    }
   } catch (_) {}
   refreshBalances();
 });
@@ -463,7 +491,53 @@ async function refreshBalances() {
   }
 }
 
-async function withTx(btnId, label, fn) {
+function formatSessionClock(expiresAt, blockTs, totalBudget) {
+  if (totalBudget === 0n && expiresAt === 0) return "no session";
+  const diff = expiresAt - blockTs;
+  if (diff >= 0) {
+    const h = String(Math.floor(diff / 3600)).padStart(2, "0");
+    const m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+    const s = String(diff % 60).padStart(2, "0");
+    return `expires in ${h}:${m}:${s}`;
+  }
+  const ago = -diff;
+  if (ago < 60) return `EXPIRED ${ago}s ago`;
+  if (ago < 3600) return `EXPIRED ${Math.floor(ago / 60)}m ago`;
+  return `EXPIRED ${Math.floor(ago / 3600)}h ${Math.floor((ago % 3600) / 60)}m ago`;
+}
+
+async function diagnoseSessionState(vault, payer, agent) {
+  const [sess, blk] = await Promise.all([
+    vault.sessions(payer, agent),
+    readProvider.getBlock("latest")
+  ]);
+  if (!blk) throw new Error("Latest block unavailable.");
+  const maxPerTx = sess.maxPerTx ?? sess[0];
+  const totalBudget = sess.totalBudget ?? sess[1];
+  const spent = sess.spent ?? sess[2];
+  const expiresAt = Number(sess.expiresAt ?? sess[3]);
+  const active = Boolean(sess.active ?? sess[4]);
+  const blockTs = Number(blk.timestamp);
+  const timeText = formatSessionClock(expiresAt, blockTs, totalBudget);
+
+  let state = "HEALTHY";
+  if (totalBudget === 0n && maxPerTx === 0n && expiresAt === 0 && !active) {
+    state = "NO_SESSION";
+  } else if (!active) {
+    state = "REVOKED_OR_INACTIVE";
+  } else if (blockTs > expiresAt) {
+    state = "EXPIRED";
+  } else if (spent >= totalBudget) {
+    state = "BUDGET_EXHAUSTED";
+  }
+
+  const fmt6 = (v) => ethers.formatUnits(v, AEVUM.tusd8Decimals);
+  const detail =
+    `${state} | active=${active} | maxPerTx=${fmt6(maxPerTx)} | totalBudget=${fmt6(totalBudget)} | spent=${fmt6(spent)} | ${timeText}`;
+  return { maxPerTx, totalBudget, spent, expiresAt, active, blockTs, state, timeText, detail };
+}
+
+async function withTx(btnId, label, fn, onError = null) {
   const btn = btnId ? document.getElementById(btnId) : null;
   if (btn) btn.disabled = true;
   try {
@@ -483,7 +557,14 @@ async function withTx(btnId, label, fn) {
     setStatus(`${label} confirmed in block #${receipt.blockNumber}!\nTx: ${AEVUM.explorerUrl}/tx/${tx.hash}`, "ok");
     await refreshBalances();
   } catch (e) {
-    setStatus(`${label} failed/reverted: ${formatErr(e)}`, "err");
+    let msg = `${label} failed/reverted: ${formatErr(e)}`;
+    if (onError) {
+      try {
+        const extra = await onError(e);
+        if (extra) msg += " | " + extra;
+      } catch (_) {}
+    }
+    setStatus(msg, "err");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -552,16 +633,27 @@ document.getElementById("btnGrantSession").onclick = () => withTx("btnGrantSessi
 document.getElementById("btnCheckSession").onclick = async () => {
   try {
     const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, readProvider);
-    const rawPayer = document.getElementById("invPayer").value.trim() || userAddress;
+    const rawPayer =
+      document.getElementById("sessPayer").value.trim() ||
+      document.getElementById("invPayer").value.trim() ||
+      userAddress;
+    if (!rawPayer) throw new Error("No payer resolved: connect wallet or fill Payer / Owner Address.");
     const payer = requireAddr(rawPayer, "Payer (or connect wallet)");
     const agent = requireAddr(document.getElementById("agentAddr").value, "Agent");
-    const [rem, spendable] = await Promise.all([
+    const [rem, spendable, diag] = await Promise.all([
       vault.remainingBudget(payer, agent),
-      vault.spendableBudget(payer, agent)
+      vault.spendableBudget(payer, agent),
+      diagnoseSessionState(vault, payer, agent)
     ]);
-    const txt = `Session remaining: ${ethers.formatUnits(rem, 6)} tUSD8 | Spendable (incl. balance/allow): ${ethers.formatUnits(spendable, 6)} tUSD8`;
+    const shortA = (a) => a.slice(0, 6) + "..." + a.slice(-4);
+    const txt =
+      "payer " + shortA(payer) + " -> agent " + shortA(agent) +
+      " | remaining " + ethers.formatUnits(rem, 6) + " tUSD8" +
+      " | spendable " + ethers.formatUnits(spendable, 6) + " tUSD8" +
+      " | " + diag.detail;
+    document.getElementById("sessInfo").textContent = txt;
     document.getElementById("sessionInfo").textContent = txt;
-    setStatus(txt, "ok");
+    setStatus(txt, diag.state === "HEALTHY" ? "ok" : "warn");
   } catch (e) {
     setStatus("Session check error: " + formatErr(e), "err");
   }
@@ -590,6 +682,13 @@ document.getElementById("btnPayAgent").onclick = () => withTx("btnPayAgent", "ag
   const handleHash = handle ? ethers.keccak256(ethers.toUtf8Bytes(handle)) : ethers.ZeroHash;
   const invHash = ethers.keccak256(ethers.toUtf8Bytes(invText));
   return vault.agentPayInvoice(payer, invHash, payee, handleHash, amt, document.getElementById("invMemo").value.trim());
+}, async (e) => {
+  const rawErr = formatErr(e) + " " + String(e?.message || "") + " " + String(e?.info?.error?.message || "");
+  if (!/SESSION_INACTIVE_OR_REVOKED/.test(rawErr)) return "";
+  const vaultRo = new ethers.Contract(getVaultAddr(), VAULT_ABI, readProvider);
+  const payer = requireAddr(document.getElementById("invPayer").value, "Payer");
+  const diag = await diagnoseSessionState(vaultRo, payer, userAddress);
+  return `Session state: ${diag.detail}`;
 });
 
 document.getElementById("btnRevoke").onclick = () => withTx("btnRevoke", "revokeAgentSession", async () => {
@@ -602,18 +701,19 @@ document.getElementById("btnLoadEvents").onclick = async () => {
   try {
     const vault = new ethers.Contract(getVaultAddr(), VAULT_ABI, readProvider);
     const latest = await readProvider.getBlockNumber();
-    let fromBlock = Math.max(0, latest - 5000);
-    let settled;
-    try {
-      settled = await vault.queryFilter(vault.filters.InvoiceSettled(), fromBlock, latest);
-    } catch (_) {
-      fromBlock = Math.max(0, latest - 1000);
-      settled = await vault.queryFilter(vault.filters.InvoiceSettled(), fromBlock, latest);
+    const fromBlock = Math.max(0, latest - 4500);
+    const settled = [];
+    for (let lo = fromBlock; lo <= latest; lo += 900) {
+      const hi = Math.min(latest, lo + 899);
+      const part = await vault.queryFilter(vault.filters.InvoiceSettled(), lo, hi);
+      settled.push(...part);
     }
     const box = document.getElementById("eventLog");
     box.replaceChildren();
     if (!settled.length) {
-      box.textContent = `No InvoiceSettled events in blocks ${fromBlock}..${latest}.`;
+      const msg = `No InvoiceSettled events in blocks ${fromBlock}..${latest}.`;
+      box.textContent = msg;
+      setStatus(msg, "warn");
       return;
     }
     for (const ev of settled.slice(-10).reverse()) {
